@@ -60,6 +60,9 @@ def _run_codex(executable: str, reference: Path, prompt: str, cancelled: Event) 
         "--",
         "-",
     ]
+    creationflags = 0
+    if sys.platform == "win32":
+        creationflags = subprocess.CREATE_NO_WINDOW
     process = subprocess.Popen(
         command,
         cwd=reference.parent,
@@ -70,7 +73,7 @@ def _run_codex(executable: str, reference: Path, prompt: str, cancelled: Event) 
         encoding="utf-8",
         errors="replace",
         start_new_session=os.name != "nt",
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=creationflags,
     )
     # 취소된 요청은 사진 생성 제한 시간까지 하위 프로세스를 남겨 두지 않습니다.
     deadline = time.monotonic() + 180
