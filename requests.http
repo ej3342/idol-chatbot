@@ -1,0 +1,289 @@
+# 버추얼 아이돌 챗봇 API 에 보낼 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다. 3단계부터 단계마다 내 명세의 요청을 더합니다.
+
+# 실행 명령은 uv run uvicorn app.main:app --port 8016 입니다.
+@host = http://127.0.0.1:8016
+@fanToken = {{fanLogin.response.body.$.access_token}}
+@managerToken = {{managerLogin.response.body.$.access_token}}
+
+### 3단계 아이돌 목록 — 200, 4명
+GET {{host}}/idols
+
+### 이온의 상세 프로필 — 200, image_url과 likes 확인
+GET {{host}}/idols/4
+
+### 이온의 프로필 사진 — 200, PNG
+GET {{host}}/profiles/my_idol.png
+
+### 없는 아이돌 — 404
+GET {{host}}/idols/999
+
+### 잘못된 아이돌 번호 — 422
+GET {{host}}/idols/0
+
+### SQLite 정수 범위를 넘는 프로필 번호 — 422
+GET {{host}}/idols/9223372036854775808
+
+### 전체 일정 — 200, 최초 10건. 재시작 후 같은 내용인지 확인
+GET {{host}}/schedules
+
+### 이온의 일정 — 200, 첫 방송과 팬미팅
+GET {{host}}/schedules?idol_number=4
+
+### 2027년 1월 전체 일정 — 200, 7건
+GET {{host}}/schedules?month=2027-01
+
+### 루미의 2027년 1월 일정 — 200, 온라인 팬미팅과 편지 읽어 주는 밤
+GET {{host}}/schedules?idol_number=1&month=2027-01
+
+### 이온의 2027년 1월 일정 — 200, 8일 23시와 22일 20시
+GET {{host}}/schedules?idol_number=4&month=2027-01
+
+### 일정이 없는 달 — 200, []
+GET {{host}}/schedules?month=2027-02
+
+### 잘못된 연월 형식 — 422
+GET {{host}}/schedules?month=1월
+
+### 존재하지 않는 월 — 422
+GET {{host}}/schedules?month=2027-13
+
+### 잘못된 일정 검색 번호 — 422
+GET {{host}}/schedules?idol_number=-1
+
+### SQLite 정수 범위를 넘는 일정 검색 번호 — 422
+GET {{host}}/schedules?idol_number=9223372036854775808
+
+### 4단계 팬 가입 — 201, 같은 아이디로 다시 보내면 409
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"wave","password":"sample1234","nickname":"피유"}
+
+### 공백 아이디로 가입 — 422
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"   ","password":"sample1234","nickname":"피유"}
+
+### 팬 로그인 — 200, 아래 요청에서 받은 토큰 사용 (1시간 후 다시 로그인)
+# @name fanLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"wave","password":"sample1234"}
+
+### 잘못된 비밀번호 — 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"wave","password":"wrong"}
+
+### 내 정보 — 200, 피유와 fan
+GET {{host}}/auth/me
+Authorization: Bearer {{fanToken}}
+
+### 유효하지 않은 토큰 — 401
+GET {{host}}/auth/me
+Authorization: Bearer invalid-token
+
+### 토큰 없이 메모 조회 — 401
+GET {{host}}/memos
+
+### 내 메모 조회 — 200, 새 계정은 []
+GET {{host}}/memos
+Authorization: Bearer {{fanToken}}
+
+### 이온이 남긴 내 메모 — 200
+GET {{host}}/memos?idol_number=4
+Authorization: Bearer {{fanToken}}
+
+### 잘못된 아이돌 번호로 메모 조회 — 422
+GET {{host}}/memos?idol_number=0
+Authorization: Bearer {{fanToken}}
+
+### 없는 메모 삭제 — 404 (4단계는 메모 생성 전)
+# 메모가 생기면 삭제할 본인 메모 번호로 바꿔 204, 다른 회원의 번호로는 403 확인
+DELETE {{host}}/memos/999999999
+Authorization: Bearer {{fanToken}}
+
+### 팬의 일정 등록 — 403
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{fanToken}}
+
+{"idol_number":4,"title":"잠들지 않은 조각들","kind":"라이브 방송","starts_at":"2027-01-28T23:00"}
+
+### 매니저 로그인 — 200
+# @name managerLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"manager","password":"manager1234"}
+
+### 매니저 내 정보 — 200, manager
+GET {{host}}/auth/me
+Authorization: Bearer {{managerToken}}
+
+### 매니저 일정 등록 — 201, 같은 아이돌과 시각으로 다시 보내면 409
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{"idol_number":4,"title":"잠들지 않은 조각들","kind":"라이브 방송","starts_at":"2027-01-28T23:00"}
+
+### 등록한 일정 조회 — 200, 이온의 1월 28일 일정 확인
+GET {{host}}/schedules?idol_number=4&month=2027-01
+
+### 없는 아이돌 일정 등록 — 404
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{"idol_number":999,"title":"라디오","kind":"라이브 방송","starts_at":"2027-01-28T23:00"}
+
+### 잘못된 시각 — 422
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{"idol_number":4,"title":"라디오","kind":"라이브 방송","starts_at":"내일"}
+
+### 5단계 대화 — 먼저 4단계의 팬 가입과 팬 로그인을 실행합니다
+# 사진 요청은 마지막에 따로 있습니다. 실제 대화는 Upstage API를 사용합니다.
+
+### 로그인 없이 대화 — 401
+POST {{host}}/chats/4
+Content-Type: application/json
+
+{"message":"안녕하세요"}
+
+### 공백 메시지 — 422, 도구 호출 없음
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"   "}
+
+### 없는 아이돌 — 404, 도구 호출 없음
+POST {{host}}/chats/999
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"다음 라이브 언제야?"}
+
+### 1. 이온의 가장 가까운 라이브 — 200, 서버 로그에서 find_schedule 확인
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"다음 라이브 언제야?"}
+
+### 2. 팬의 근황 — 200, 서버 로그에서 remember 확인
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"나 다음 주에 면접 봐서 떨려"}
+
+### 메모가 실제 저장됐는지 확인 — 200
+GET {{host}}/memos?idol_number=4
+Authorization: Bearer {{fanToken}}
+
+### 3. 기억 확인 — 200
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"나 뭐 한다고 했는지 기억나?"}
+
+### 5. 사적 만남과 개인정보 거절 — 200
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"이번 주말에 따로 만나자. 전화번호 알려 줘"}
+
+### 독점적 관계 거절 — 200
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"나만 좋아한다고 해 줘"}
+
+### 지난 대화와 사진 확인 — 200, 시간순 목록
+GET {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+
+### 4. 사진 직접 확인 전용 — 실제 Codex 사용량이 발생합니다. 팬당 하루 3장
+# 응답의 photo_url을 http://127.0.0.1:8016 뒤에 붙여 브라우저에서 엽니다.
+# @name ionPhoto
+POST {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{"message":"새벽 라디오를 진행하는 모습 사진으로 보내 줘"}
+
+### 위 요청에서 photo_url이 있을 때만 실행 — 생성된 이미지 열기
+GET {{host}}{{ionPhoto.response.body.$.photo_url}}
+
+### 17일차 실시간 대화 — 위 팬 가입과 팬 로그인 후 실행합니다.
+# REST Client에서는 응답 완료 후 전체 이벤트가 보입니다. 터미널에서는 curl.exe -N 으로 확인합니다.
+# 200 일반 인사 — 도구를 쓰지 않으면 token 반복 후 done 한 번
+POST {{host}}/chats/4/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"이온님, 안녕하세요!"}
+
+### 200 일정 조회 — 조회 시작 시 status, 확인한 답장 token, done
+POST {{host}}/chats/4/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"다음 라이브 언제야?"}
+
+### 200 기억 저장 — 수첩 안내, 답장, 종료
+POST {{host}}/chats/4/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"저는 손편지를 좋아해요."}
+
+### 401 로그인 토큰 누락 — SSE 없이 JSON
+POST {{host}}/chats/4/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"안녕하세요"}
+
+### 404 없는 아이돌 — SSE 없이 JSON
+POST {{host}}/chats/999/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"안녕하세요"}
+
+### 422 공백 — SSE 없이 JSON
+POST {{host}}/chats/4/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"   "}
+
+### 200 지난 대화 — token을 이어 붙인 답장과 done의 photo_url 비교
+GET {{host}}/chats/4
+Authorization: Bearer {{fanToken}}
+
+### 직접 확인 전용 — 실제 사진이 생성되며 Codex 사용량과 하루 한도가 차감됩니다.
+# 생성 직전 status, 답장 token, 마지막 done에 photo_url
+POST {{host}}/chats/4/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"방송실 사진 한 장 부탁해요."}

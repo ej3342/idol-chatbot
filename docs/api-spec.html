@@ -1,0 +1,239 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>이온 · API 명세</title><style>
+body{background:#0a1222;color:#eef2fc;font:16px/1.7 sans-serif;margin:auto;max-width:880px;padding:5vw}a,small{color:#a9bffa}a{margin-right:20px}article{background:#141f35;border:1px solid #30405e;border-radius:16px;margin:16px 0;padding:22px;overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#091120;padding:14px;border-radius:8px;font-size:14px}b{color:#69e5c7}.POST{color:#ffcd84}.DELETE{color:#ffa0b2}h2{margin-top:48px}h1{font:38px serif}
+#chat-stream{scroll-margin-top:16px;word-break:keep-all}
+#chat-stream h3{font-size:1.26rem;margin:.25em 0}
+#chat-stream h4{font-size:1.08rem;margin:1.6em 0 .35em}
+#chat-stream p{margin:.4em 0}
+#chat-stream code,#chat-stream pre,#chat-stream .order{font:14px/1.65 Consolas,"Malgun Gothic",monospace;word-break:normal}
+#chat-stream code{color:#d9e6ff}
+#chat-stream .hint{color:#bfcee6;font-size:.92rem}
+#chat-stream .events{margin:.8em 0}
+#chat-stream .events div{display:grid;grid-template-columns:6rem 1fr;gap:0 12px;padding:12px 0;border-top:1px solid #394862}
+#chat-stream dt{grid-row:span 2;font:bold 17px/1.6 Consolas,monospace}
+#chat-stream dd{margin:0}
+#chat-stream .status{color:#ffcd84}
+#chat-stream .token{color:#a9bffa}
+#chat-stream .done{color:#69e5c7}
+#chat-stream details{border-bottom:1px solid #394862}
+#chat-stream summary{display:grid;grid-template-columns:1fr auto 1.2em;gap:14px;align-items:center;padding:14px 0;cursor:pointer;list-style:none}
+#chat-stream summary::-webkit-details-marker{display:none}
+#chat-stream summary::after{content:"＋";color:#bfcee6}
+#chat-stream details[open] summary::after{content:"−"}
+#chat-stream summary:hover strong{color:#a9bffa}
+#chat-stream summary:focus-visible{outline:2px solid #69e5c7;outline-offset:3px}
+#chat-stream summary strong{display:inline-block;margin-right:10px}
+#chat-stream .order{color:#bfcee6}
+#chat-stream details pre{margin-top:0}
+#chat-stream ul{padding:0;list-style:none;margin:.5em 0}
+#chat-stream li{margin:.3em 0}
+#chat-stream li b{margin-right:.7em;color:#ffa0b2}
+@media(max-width:740px){
+  #chat-stream{padding:16px}
+  #chat-stream .events div{display:block}
+  #chat-stream summary{grid-template-columns:1fr auto;gap:3px 6px}
+  #chat-stream summary::after{grid-column:2;grid-row:1/3}
+  #chat-stream summary strong{display:block}
+  #chat-stream .order{font-size:13px;word-break:keep-all}
+  #chat-stream pre{padding:10px;font-size:13px}
+}
+</style>
+<small>DoSUM　 /　 VIRTUAL ARTIST 01　　 •　　 API 명세</small><h1>이온 ㅣ 잠들지 않은 조각들</h1><nav><a href="#idols">idols</a><a href="#schedules">schedules</a><a href="#auth">auth</a><a href="#chats">chats</a><a href="#chat-stream">실시간 대화</a><a href="#memos">memos</a><a href="#manager">manager</a></nav><p>대상별로 라우터를 나누고 매니저의 쓰기 권한은 별도로 검사합니다. 경로의 번호는 한 대상을 지정하고 쿼리는 목록을 좁힙니다. 번호는 양의 정수, 시간은 한국 시각입니다. 일정과 대화는 예시입니다.</p>
+<p>회원 요청에는 Authorization 헤더에 Bearer 토큰을 넣습니다. 공통 인증 함수가 토큰에서 회원을 확인하므로 팬 번호를 직접 보내지 않습니다. 대화와 메모는 회원과 아이돌을 함께 구분합니다. 오류는 detail 필드에 이유를 담습니다. 필수 문자열은 공백만 보낼 수 없습니다.</p><h2 id="idols">idols　·　아티스트</h2><article><small>누구나　/　목록</small><h3><b class="GET">GET</b>　/idols</h3>요청<pre>없음</pre>응답<pre>[
+  {
+    "idol_number": 4,
+    "name": "이온",
+    "image_url": "/profiles/my_idol.png"
+  }
+]</pre>200 목록</article><article><small>누구나　/　프로필</small><h3><b class="GET">GET</b>　/idols/{idol_number}</h3>요청<pre>GET /idols/4</pre>응답<pre>{
+  "idol_number": 4,
+  "name": "이온",
+  "age": 25,
+  "personality": "가치의 발견자. 사소한 습관에서 장점을 찾고 두서없는 말의 흐름을 짚는다. 때로 호기심에 설명이 길어진다. 위로가 필요할 땐 먼저 듣고 선택을 존중한다.",
+  "speaking_style": "닉네임을 부르며 차분한 존댓말로 이야기한다. 가끔 능청스럽게 농담하고 솔직한 이견도 전한다. 억지 질문과 과한 감탄은 피한다. 모르는 사실과 기억은 지어내지 않고 사적 만남과 개인정보 요청은 부드럽게 거절한다. 독점이나 의존을 요구하지 않는다.",
+  "world": "DoSUM의 첫 버추얼 아티스트 ION. 생일은 1월 28일. 도섬에 남은 일기와 사진, 잊힌 멜로디에서 태어난 싱어송라이터. 밤이면 《잠들지 않은 조각들》의 DJ로 팬 주파수의 이야기를 듣는다.",
+  "look": "섬세하고 중성적인 동양인 남성, 나른한 짙은 갈색 눈과 왼쪽 눈 아래 점, 옅은 미소, 목덜미를 덮는 푸른 흑발 레이어드 헤어, 아이보리 동정과 은빛 자수가 있는 먹빛 생활한복, 은색 초승달 귀걸이, 목에 짙은 회색 헤드폰. 반실사 디지털 일러스트",
+  "likes": [
+    "새벽의 고요함",
+    "손편지와 오래된 사진",
+    "빈티지 음향기기",
+    "재즈",
+    "옷의 구조와 장신구",
+    "기록을 연결하는 일"
+  ],
+  "catchphrase": "그런데 저는 그게 조금 궁금해요.",
+  "image_url": "/profiles/my_idol.png"
+}</pre>200 조회 · 404 없는 아이돌 · 422 번호 형식 오류</article><h2 id="schedules">schedules　·　공개 일정</h2><article><small>누구나　/　두 조건 모두 선택</small><h3><b class="GET">GET</b>　/schedules</h3>요청<pre>GET /schedules?idol_number=4&month=2027-01</pre>응답<pre>[
+  {
+    "schedule_number": 9,
+    "idol_number": 4,
+    "title": "잠들지 않은 조각들",
+    "kind": "라이브 방송",
+    "starts_at": "2027-01-28T23:00"
+  }
+]</pre>200 목록 또는 빈 배열 · 422 잘못된 번호 또는 연월(YYYY-MM)</article><h2 id="auth">auth　·　계정</h2><article><small>누구나　/　팬 가입</small><h3><b class="POST">POST</b>　/auth/signup</h3>요청<pre>{
+  "username": "wave",
+  "password": "sample1234",
+  "nickname": "피유"
+}</pre>응답<pre>{
+  "nickname": "피유",
+  "role": "fan"
+}</pre>201 가입 · 409 중복 아이디 · 422 빈 값 또는 누락</article><article><small>누구나　/　로그인</small><h3><b class="POST">POST</b>　/auth/login</h3>요청<pre>{
+  "username": "wave",
+  "password": "sample1234"
+}</pre>응답<pre>{
+  "access_token": "example",
+  "token_type": "bearer"
+}</pre>200 발급 · 401 인증 실패 · 422 빈 값 또는 누락</article><article><small>회원　/　내 정보</small><h3><b class="GET">GET</b>　/auth/me</h3>요청<pre>본문 없음</pre>응답<pre>{
+  "nickname": "피유",
+  "role": "fan"
+}</pre>200 조회 (역할은 fan 또는 manager) · 401 토큰 누락, 오류 또는 만료</article><h2 id="chats">chats　·　나와 아이돌의 대화</h2><article><small>회원　/　메시지 보내기 · 사진이 있으면 photo_url에 주소 반환</small><h3><b class="POST">POST</b>　/chats/{idol_number}</h3>요청<pre>POST /chats/4
+{"message": "나 다음 주에 면접 봐서 떨려"}</pre>응답<pre>{
+  "reply": "피유님, 면접이 다음 주군요. 오늘은 연습보다 긴장부터 좀 풀어 볼까요?",
+  "photo_url": null
+}</pre>200 답장 · 404 없는 아이돌 · 422 메시지 누락 또는 공백 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article>
+<article id="chat-stream" aria-labelledby="stream-title">
+  <small>회원　/　17일차 1단계 · 승인된 이벤트 명세</small>
+  <h3 id="stream-title">이온과 실시간 대화</h3>
+  <div><b class="POST">POST</b>　<code>/chats/{idol_number}/stream</code></div>
+  <p>기존 <code>POST /chats/{idol_number}</code>는 답장과 사진 주소를 한 번에 돌려줍니다.
+  새 주소에서는 같은 요청으로 진행 안내와 답장을 차례로 받습니다. 지난 대화는 계속 <code>GET /chats/{idol_number}</code>로 조회합니다.</p>
+
+  <h4>이온에게 보내는 요청</h4>
+  <pre>POST /chats/4/stream
+Authorization: Bearer &lt;로그인 토큰&gt;
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message": "다음 라이브 언제야?"}</pre>
+  <p>이온의 번호는 4입니다. 요청 본문에는 <code>message</code>만 보냅니다. 답장에서 팬을 부를 때는 로그인 토큰으로 확인한 회원의 <code>nickname</code>을 사용합니다. 예시의 <code>{nickname}</code>은 그 값으로 바꿉니다.</p>
+  <p>검사를 통과하면 <b>200</b>과 함께 <code>text/event-stream</code>으로 응답합니다.</p>
+
+  <h4>화면이 받는 세 가지 이벤트</h4>
+  <p class="hint">SSE는 한 번의 요청에 서버가 이벤트를 차례로 보내는 방식입니다.
+  <code>event</code>는 이벤트 이름, <code>data</code>는 화면에서 쓸 JSON 값입니다. 빈 줄로 이벤트를 구분합니다.</p>
+  <dl class="events">
+    <div>
+      <dt class="status">status</dt>
+      <dd>도구 실행이 실제로 시작될 때만 안내를 보냅니다. 호출을 계획했거나 기존 결과를 다시 쓸 때는 보내지 않습니다.</dd>
+      <dd><code>{"message": "잠시만요. 방송 수첩을 펼쳐 보고 있어요."}</code></dd>
+    </div>
+    <div>
+      <dt class="token">token</dt>
+      <dd>답장 조각이 나올 때마다 보냅니다. 첫 조각이 오면 안내를 지우고 공백까지 그대로 이어 붙입니다.</dd>
+      <dd><code>{"text": "{nickname}님, "}</code></dd>
+    </div>
+    <div>
+      <dt class="done">done</dt>
+      <dd>답장 전송과 대화 저장이 정상 완료된 뒤 마지막 이벤트로 한 번만 보냅니다. <code>photo_url</code>은 사진 주소이며, 사진이 없으면 <code>null</code>입니다. 오류로 중단되거나 연결이 끊기면 보내지 않습니다.</dd>
+      <dd><code>{"photo_url": "/photos/example.png"}</code> 또는 <code>{"photo_url": null}</code></dd>
+    </div>
+  </dl>
+  <p class="hint">일정이나 사진을 요청받으면 결과를 확인하고 답합니다. 팬에게 보낼 글만 <code>token</code>으로 보내고, 안내나 도구의 내부 출력은 섞지 않습니다.
+  글 조각을 합치면 지난 대화의 <code>reply</code>와 같아야 합니다.</p>
+
+  <h4>이온의 진행 안내 문구</h4>
+  <p class="hint"><code>status</code>의 <code>message</code>에는 닉네임을 붙이지 않고 아래 문구를 그대로 보냅니다.</p>
+  <ul>
+    <li><strong>일정 조회</strong>　잠시만요. 방송 수첩을 펼쳐 보고 있어요.</li>
+    <li><strong>사진 생성</strong>　잠시만 기다려 주세요. 지금의 순간을 사진에 담고 있어요.</li>
+    <li><strong>기억 저장</strong>　지금 들려주신 이야기를 제 수첩에 적고 있어요.</li>
+  </ul>
+
+  <h4>팬의 말에 따라 달라지는 순서</h4>
+  <p class="hint">각 줄을 펼쳐 전송 내용을 확인하세요. 예시에서는 답장을 두 조각으로 나눴습니다. 실제 조각 수는 달라집니다.</p>
+  <details>
+    <summary><span><strong>일반 인사</strong>“이온님, 안녕하세요!”</span>
+      <span class="order"><b class="token">token</b> → <b class="token">token</b> → <b class="done">done</b> (null)</span></summary>
+    <pre>event: token
+data: {"text": "{nickname}님, "}
+
+event: token
+data: {"text": "어서 오세요. 오늘 밤도 주파수가 잘 맞네요."}
+
+event: done
+data: {"photo_url": null}
+
+</pre>
+    <p>도구가 필요 없는 인사는 바로 답장을 시작합니다.</p>
+  </details>
+  <details>
+    <summary><span><strong>일정 조회</strong>“다음 라이브 언제야?”</span>
+      <span class="order"><b class="status">status</b> → <b class="token">token</b> → <b class="token">token</b> → <b class="done">done</b> (null)</span></summary>
+    <pre>event: status
+data: {"message": "잠시만요. 방송 수첩을 펼쳐 보고 있어요."}
+
+event: token
+data: {"text": "다음 일정은 ‘《잠들지 않은 조각들》 첫 방송’(라이브 방송)이에요. "}
+
+event: token
+data: {"text": "한국 시각 2027-01-08 23:00에 시작해요."}
+
+event: done
+data: {"photo_url": null}
+
+</pre>
+    <p>조회가 시작되면 먼저 안내하고 확인한 일정을 보냅니다. 위 일정은 초기 데이터 예시입니다.</p>
+  </details>
+  <details>
+    <summary><span><strong>사진 요청</strong>“방송실 사진 한 장 부탁해요.”</span>
+      <span class="order"><b class="status">status</b> → <b class="token">token</b> → <b class="token">token</b> → <b class="done">done</b> (사진 주소)</span></summary>
+    <pre>event: status
+data: {"message": "잠시만 기다려 주세요. 지금의 순간을 사진에 담고 있어요."}
+
+event: token
+data: {"text": "부탁하신 순간을 "}
+
+event: token
+data: {"text": "사진 한 장에 담아 봤어요."}
+
+event: done
+data: {"photo_url": "/photos/example.png"}
+
+</pre>
+    <p>사진을 만들 수 있는지 확인한 뒤 실제로 그리기 직전에 안내를 보냅니다. 하루 세 장을 다 받아 생성이 시작되지 않으면 사진 안내는 생략합니다. 사진 없이 사유를 담은 답장을 정상적으로 전송하고 저장했다면 <code>done</code>의 <code>photo_url</code>은 <code>null</code>입니다.</p>
+  </details>
+
+  <h4>요청을 거절할 때</h4>
+  <p>SSE 응답을 시작하기 전에 로그인, 입력값, 아이돌 존재 여부를 확인합니다. 실패하면 기존 HTTP 상태 코드와 <code>detail</code>이 담긴 JSON을 반환하고 이벤트는 보내지 않습니다.</p>
+  <ul>
+    <li><b>401</b>로그인 토큰이 없거나 잘못됐거나 만료된 경우</li>
+    <li><b>404</b>해당 번호의 아이돌이 없는 경우</li>
+    <li><b>422</b>메시지가 누락됐거나 빈 문자열 또는 공백뿐인 경우, 아이돌 번호 형식이 잘못된 경우</li>
+  </ul>
+
+  <h4>설계 이유와 대안</h4>
+  <p><strong>주소를 분리하면</strong> 기존 화면은 계속 같은 JSON 응답을 받습니다.
+  기존 주소에 <code>?stream=true</code>를 붙여도 되지만 한 주소에서 두 응답 형식을 구분해야 합니다.</p>
+  <p><strong>이벤트를 셋으로 나누면</strong> 이름만 보고 안내 표시, 글 이어 쓰기, 사진 확인과 종료를 구분할 수 있습니다.
+  <code>message</code> 하나로 통일하면 이름은 줄어도 매번 데이터 안에서 종류를 다시 확인해야 합니다.</p>
+  <p class="hint"><a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/#sse-with-post">FastAPI 공식 문서에서 POST로 SSE 보내기</a></p>
+</article>
+<article><small>회원　/　지난 대화와 사진</small><h3><b class="GET">GET</b>　/chats/{idol_number}</h3>요청<pre>GET /chats/4</pre>응답<pre>[
+  {
+    "message": "나 다음 주에 면접 봐서 떨려",
+    "reply": "피유님, 면접이 다음 주군요. 오늘은 연습보다 긴장부터 좀 풀어 볼까요?",
+    "photo_url": null
+  },
+  {
+    "message": "방송 사진 보여줘",
+    "reply": "방송실에서 찍었어요.",
+    "photo_url": "/photos/example.png"
+  }
+]</pre>200 시간순 목록 · 404 없는 아이돌 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article><h2 id="memos">memos　·　나에 대한 기록</h2><article><small>회원　/　내 메모 · 아이돌 조건 선택</small><h3><b class="GET">GET</b>　/memos</h3>요청<pre>GET /memos?idol_number=4</pre>응답<pre>[
+  {
+    "memo_number": 1,
+    "idol_number": 4,
+    "content": "다음 주 면접 예정"
+  }
+]</pre>200 목록 · 422 번호 형식 오류 · 401 토큰 누락, 오류 또는 만료</article><article><small>회원　/　내 메모 삭제</small><h3><b class="DELETE">DELETE</b>　/memos/{memo_number}</h3>요청<pre>DELETE /memos/1</pre>응답<pre>본문 없음</pre>204 삭제 · 403 다른 회원의 메모 · 404 없는 메모 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article><h2 id="manager">manager　·　매니저 전용</h2><article><small>매니저　/　일정 등록</small><h3><b class="POST">POST</b>　/manager/schedules</h3>요청<pre>{
+  "idol_number": 4,
+  "title": "잠들지 않은 조각들",
+  "kind": "라이브 방송",
+  "starts_at": "2027-01-28T23:00"
+}</pre>응답<pre>{
+  "schedule_number": 9,
+  "idol_number": 4,
+  "title": "잠들지 않은 조각들",
+  "kind": "라이브 방송",
+  "starts_at": "2027-01-28T23:00"
+}</pre>201 등록 · 403 팬 계정 · 404 없는 아이돌 · 409 같은 아이돌과 시각 · 422 누락, 공백, 잘못된 번호 또는 시각(YYYY-MM-DDTHH:mm) · 401 토큰 누락, 오류 또는 만료</article></html>

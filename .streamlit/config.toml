@@ -1,0 +1,24 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+backgroundColor = "#101A30"
+secondaryBackgroundColor = "#191D25"
+primaryColor = "#4B6387"
+textColor = "#EDF0F5"
+linkColor = "#BFC9D9"
+borderColor = "#394862"
+showWidgetBorder = true
+baseRadius = "10px"
+buttonRadius = "8px"
+font = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
+headingFont = "'Batang', 'AppleMyungjo', serif"
+headingFontSizes = ["32px", "24px", "20px", "17px", "16px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+baseFontSize = 16
+paddingTop = "1.6rem"
+paddingBottom = "1.25rem"
