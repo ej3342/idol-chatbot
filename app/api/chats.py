@@ -25,7 +25,7 @@ def send_message(
     try:
         result = chats.answer(agent, connection, user, idol_number, body.message)
     except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return ChatReply.model_validate(result)
 
 
