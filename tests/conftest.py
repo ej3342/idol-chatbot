@@ -1,5 +1,6 @@
 """이온 API 테스트마다 임시 저장소와 독립된 모델 호출 기록을 준비한다."""
 
+import secrets
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -59,9 +60,17 @@ def db(db_path):
     return connect
 
 
+@pytest.fixture(scope="session")
+def deployment_settings():
+    # 실행할 때만 만들어 쓰며 실제 계정이나 파일에는 접근하지 않는다.
+    return {"SERVICE_API_KEY": secrets.token_hex(32), "MANAGER_PASSWORD": secrets.token_hex(24)}
+
+
 @pytest.fixture
-def client(tmp_path, db_path, monkeypatch, model, photo):
+def test_app(tmp_path, db_path, monkeypatch, model, photo, deployment_settings):
     monkeypatch.syspath_prepend(str(ROOT))
+    for name, value in deployment_settings.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.delenv("UPSTAGE_API_KEY", raising=False)
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
@@ -88,12 +97,18 @@ def client(tmp_path, db_path, monkeypatch, model, photo):
     # 앱은 재사용되므로 /photos가 이전 테스트의 폴더를 가리키지 않게 한다.
     mount = next(route for route in app.routes if getattr(route, "name", None) == "photos")
     monkeypatch.setattr(mount, "app", StaticFiles(directory=photos, check_dir=False))
-    monkeypatch.setattr(image_generator, "generate_photo", photo)
+    if photo is not None:
+        monkeypatch.setattr(image_generator, "generate_photo", photo)
     monkeypatch.setattr(chats, "datetime", SimpleNamespace(now=NOW.astimezone))
     monkeypatch.setattr(auth, "time", SimpleNamespace(time=NOW.timestamp))
     monkeypatch.setitem(app.dependency_overrides, get_model, lambda: model)
 
-    with TestClient(app) as session:
+    return app
+
+
+@pytest.fixture
+def client(test_app, deployment_settings):
+    with TestClient(test_app, headers={"X-API-Key": deployment_settings["SERVICE_API_KEY"]}) as session:
         yield session
 
 

@@ -4,6 +4,30 @@
 
 회원 요청에는 Authorization 헤더에 Bearer 토큰을 넣습니다. 공통 인증 함수가 토큰에서 회원을 확인하므로 팬 번호를 직접 보내지 않습니다. 대화와 메모는 회원과 아이돌을 함께 구분합니다. 오류는 detail 필드에 이유를 담습니다. 필수 문자열은 공백만 보낼 수 없습니다.
 
+## 배포 상태와 인증
+
+### `GET /health`
+
+로그인과 서비스 API 키 없이 요청합니다. 앱이 실행 중이면 모델을 호출하지 않고 200과 `{"status":"ok"}`를 반환합니다.
+
+### `GET /version`
+
+로그인과 서비스 API 키 없이 요청합니다. 200 응답의 `git_sha`는 배포한 커밋, `deployed_at`은 배포 시각입니다. 자동 배포 후에는 `main`의 커밋과 비교합니다. VM을 재시작해도 배포 시각은 유지됩니다. 값이 없는 첫 수동 배포에서는 다음과 같이 보입니다.
+
+```json
+{"git_sha":"unknown","deployed_at":"unknown"}
+```
+
+### 서비스 API 키와 로그인
+
+`requests.http`는 같은 폴더의 `.env`에서 `API_URL`, `SERVICE_API_KEY`, `MANAGER_PASSWORD`를 읽습니다. 매니저는 아이디 `manager`와 현재 환경의 매니저 비밀번호로 로그인합니다. 기존 계정도 새 비밀번호를 적용합니다.
+
+- 일반 대화, 실시간 대화, 매니저 일정 등록의 세 POST 요청에는 `X-API-Key`와 `Authorization` 헤더가 모두 필요합니다. 서비스 키는 Next.js 서버에서만 추가하며 브라우저에 전달하지 않습니다.
+- 로그인했어도 서비스 키가 없거나 틀리면 모델 호출이나 일정 등록 전에 401과 `{"detail":"서비스 API 키가 필요합니다."}`를 받습니다.
+- 키가 맞아도 로그인이 만료되면 401입니다. 로그인한 팬이 올바른 서비스 키로 일정을 등록하려고 하면 403입니다.
+- 지난 대화는 로그인 후 `GET /chats/4`로 확인합니다. 4는 이온의 번호입니다. 이 조회에는 서비스 키가 필요하지 않습니다.
+- HTTP로 연결한 실습 환경에서는 인증 정보가 암호화되지 않습니다. 실습 전용 계정을 사용하세요.
+
 ## idols　·　아티스트
 
 ### `GET /idols`
@@ -190,12 +214,18 @@ GET /schedules?idol_number=4&month=2027-01
 
 ### `POST /chats/{idol_number}`
 
-회원　/　메시지 보내기 · 사진이 있으면 photo_url에 주소 반환
+회원　/　메시지 보내기
+
+Codex가 없는 VM에서 사진을 부탁하면 글로 답하고 200을 반환합니다. 사진이 없으면 `photo_url`은 `null`입니다. 프로필 사진 경로는 `GET /idols/{idol_number}`의 `image_url`입니다.
 
 **요청 예시**
 
-```
+```http
 POST /chats/4
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
 {"message": "나 다음 주에 면접 봐서 떨려"}
 ```
 
@@ -213,12 +243,12 @@ POST /chats/4
 - 200 답장
 - 404 없는 아이돌
 - 422 메시지 누락 또는 공백
-- 401 토큰 누락, 오류 또는 만료
+- 401 서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료
 - 422 번호 형식 오류
 
 ### `POST /chats/{idol_number}/stream`
 
-회원　/　이온과 실시간 대화 · 17일차 1단계 승인 명세
+회원　/　이온과 실시간 대화
 
 기존 `POST /chats/{idol_number}`는 답장과 사진 주소를 한 번에 돌려줍니다. 새 주소에서는 같은 요청으로 진행 안내와 답장을 차례로 받습니다. 지난 대화는 계속 `GET /chats/{idol_number}`로 조회합니다.
 
@@ -226,7 +256,8 @@ POST /chats/4
 
 ```http
 POST /chats/4/stream
-Authorization: Bearer <로그인 토큰>
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{fanToken}}
 Content-Type: application/json
 Accept: text/event-stream
 
@@ -323,9 +354,9 @@ data: {"photo_url": "/photos/example.png"}
 
 **요청을 거절할 때**
 
-SSE 응답을 시작하기 전에 로그인, 입력값, 아이돌 존재 여부를 확인합니다. 실패하면 기존 HTTP 상태 코드와 `detail`이 담긴 JSON을 반환하고 이벤트는 보내지 않습니다.
+SSE 응답을 시작하기 전에 서비스 키, 로그인, 입력값, 아이돌 존재 여부를 확인합니다. 실패하면 기존 HTTP 상태 코드와 `detail`이 담긴 JSON을 반환하고 이벤트는 보내지 않습니다.
 
-- 401 로그인 토큰이 없거나 잘못됐거나 만료된 경우
+- 401 서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료
 - 404 해당 번호의 아이돌이 없는 경우
 - 422 메시지가 누락됐거나 빈 문자열 또는 공백뿐인 경우, 아이돌 번호 형식이 잘못된 경우
 
@@ -433,7 +464,12 @@ DELETE /memos/1
 
 **요청 예시**
 
-```
+```http
+POST /manager/schedules
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
 {
   "idol_number": 4,
   "title": "잠들지 않은 조각들",
@@ -457,8 +493,8 @@ DELETE /memos/1
 **상태 코드**
 
 - 201 등록
-- 403 팬 계정
+- 403 올바른 서비스 키를 보낸 팬 계정
 - 404 없는 아이돌
 - 409 같은 아이돌과 시각
 - 422 누락, 공백, 잘못된 번호 또는 시각(YYYY-MM-DDTHH:mm)
-- 401 토큰 누락, 오류 또는 만료
+- 401 서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료

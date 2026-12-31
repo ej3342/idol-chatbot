@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.api.deps import require_manager
+from app.api.deps import require_manager, require_service_api_key
 from app.api.schemas import Schedule, ScheduleRequest
 from app.core.deps import ConnectionDep
 from app.services import schedules
@@ -8,7 +8,7 @@ from app.services import schedules
 router = APIRouter(
     prefix="/manager",
     tags=["매니저 전용"],
-    dependencies=[Depends(require_manager)],
+    dependencies=[Depends(require_service_api_key), Depends(require_manager)],
     responses={401: {"description": "토큰 누락, 오류 또는 만료"}, 403: {"description": "매니저 권한 필요"}},
 )
 

@@ -1,0 +1,35 @@
+name: idol-chatbot
+
+services:
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8001:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+
+  app:
+    image: ghcr.io/ej3342/idol-chatbot:${IMAGE_TAG:-latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      IDOL_DB_PATH: /app/var/idol.db
+      IDOL_PHOTOS_DIR: /app/var/photos
+      DEPLOYED_AT: ${DEPLOYED_AT:-unknown}
+    volumes:
+      - idol-data:/app/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      start_period: 15s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  idol-data:

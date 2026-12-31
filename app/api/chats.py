@@ -6,7 +6,7 @@ from anyio import to_thread
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from app.api.deps import CurrentUser
+from app.api.deps import CurrentUser, require_service_api_key
 from app.api.schemas import ChatRecord, ChatReply, ChatRequest, RecordNumber
 from app.core.deps import AgentDep, ConnectionDep
 from app.services import chats
@@ -18,7 +18,7 @@ router = APIRouter(
 )
 
 
-@router.post("/{idol_number}", summary="메시지 보내기")
+@router.post("/{idol_number}", summary="메시지 보내기", dependencies=[Depends(require_service_api_key)])
 def send_message(
     idol_number: RecordNumber, body: ChatRequest, user: CurrentUser, connection: ConnectionDep, agent: AgentDep
 ) -> ChatReply:
@@ -41,7 +41,12 @@ async def _events(
         yield events
 
 
-@router.post("/{idol_number}/stream", response_class=EventSourceResponse, summary="실시간 대화")
+@router.post(
+    "/{idol_number}/stream",
+    response_class=EventSourceResponse,
+    summary="실시간 대화",
+    dependencies=[Depends(require_service_api_key)],
+)
 async def stream_message(
     events: Annotated[AsyncIterator[chats.ChatEvent], Depends(_events)],
 ) -> AsyncIterator[ServerSentEvent]:

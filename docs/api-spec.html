@@ -37,8 +37,30 @@ body{background:#0a1222;color:#eef2fc;font:16px/1.7 sans-serif;margin:auto;max-w
   #chat-stream pre{padding:10px;font-size:13px}
 }
 </style>
-<small>DoSUM　 /　 VIRTUAL ARTIST 01　　 •　　 API 명세</small><h1>이온 ㅣ 잠들지 않은 조각들</h1><nav><a href="#idols">idols</a><a href="#schedules">schedules</a><a href="#auth">auth</a><a href="#chats">chats</a><a href="#chat-stream">실시간 대화</a><a href="#memos">memos</a><a href="#manager">manager</a></nav><p>대상별로 라우터를 나누고 매니저의 쓰기 권한은 별도로 검사합니다. 경로의 번호는 한 대상을 지정하고 쿼리는 목록을 좁힙니다. 번호는 양의 정수, 시간은 한국 시각입니다. 일정과 대화는 예시입니다.</p>
-<p>회원 요청에는 Authorization 헤더에 Bearer 토큰을 넣습니다. 공통 인증 함수가 토큰에서 회원을 확인하므로 팬 번호를 직접 보내지 않습니다. 대화와 메모는 회원과 아이돌을 함께 구분합니다. 오류는 detail 필드에 이유를 담습니다. 필수 문자열은 공백만 보낼 수 없습니다.</p><h2 id="idols">idols　·　아티스트</h2><article><small>누구나　/　목록</small><h3><b class="GET">GET</b>　/idols</h3>요청<pre>없음</pre>응답<pre>[
+<small>DoSUM　 /　 VIRTUAL ARTIST 01　　 •　　 API 명세</small><h1>이온 ㅣ 잠들지 않은 조각들</h1><nav><a href="#deployment">배포와 인증</a><a href="#idols">idols</a><a href="#schedules">schedules</a><a href="#auth">auth</a><a href="#chats">chats</a><a href="#chat-stream">실시간 대화</a><a href="#memos">memos</a><a href="#manager">manager</a></nav><p>대상별로 라우터를 나누고 매니저의 쓰기 권한은 별도로 검사합니다. 경로의 번호는 한 대상을 지정하고 쿼리는 목록을 좁힙니다. 번호는 양의 정수, 시간은 한국 시각입니다. 일정과 대화는 예시입니다.</p>
+<p>회원 요청에는 Authorization 헤더에 Bearer 토큰을 넣습니다. 공통 인증 함수가 토큰에서 회원을 확인하므로 팬 번호를 직접 보내지 않습니다. 대화와 메모는 회원과 아이돌을 함께 구분합니다. 오류는 detail 필드에 이유를 담습니다. 필수 문자열은 공백만 보낼 수 없습니다.</p>
+<h2 id="deployment">배포 상태와 인증</h2>
+<article>
+  <small>로그인과 서비스 키 없이 조회</small>
+  <h3><b class="GET">GET</b>　/health</h3>
+  <p>앱이 실행 중이면 모델을 호출하지 않고 200을 반환합니다.</p>
+  <pre>{"status":"ok"}</pre>
+</article>
+<article>
+  <small>로그인과 서비스 키 없이 조회</small>
+  <h3><b class="GET">GET</b>　/version</h3>
+  <p>200 응답에 배포한 커밋과 배포 시각이 표시됩니다. 자동 배포 후에는 <code>git_sha</code>를 <code>main</code>의 커밋과 비교합니다. VM을 재시작해도 배포 시각은 유지됩니다. 값을 넣지 않은 첫 수동 배포의 예입니다.</p>
+  <pre>{"git_sha":"unknown","deployed_at":"unknown"}</pre>
+</article>
+<article>
+  <h3>서비스 API 키와 로그인</h3>
+  <p><code>requests.http</code>는 같은 폴더의 <code>.env</code>에서 <code>API_URL</code>, <code>SERVICE_API_KEY</code>, <code>MANAGER_PASSWORD</code>를 읽습니다. 기존 매니저도 아이디 <code>manager</code>와 새 비밀번호로 로그인합니다.</p>
+  <p>일반 대화, 실시간 대화, 매니저 일정 등록에는 <code>X-API-Key</code>와 <code>Authorization</code> 헤더가 모두 필요합니다. 웹 화면에서는 Next.js 서버가 서비스 키를 추가하고 브라우저에 전달하지 않습니다.</p>
+  <p>로그인했어도 키가 없거나 틀리면 모델 호출이나 일정 등록 전에 401을 반환합니다. 키가 맞아도 로그인이 만료되면 401, 팬이 일정을 등록하려고 하면 403입니다.</p>
+  <pre>{"detail":"서비스 API 키가 필요합니다."}</pre>
+  <p>지난 대화는 로그인 후 서비스 키 없이 <code>GET /chats/4</code>로 확인합니다. HTTP는 인증 정보를 암호화하지 않으므로 실습 전용 계정을 사용하세요.</p>
+</article>
+<h2 id="idols">idols　·　아티스트</h2><article><small>누구나　/　목록</small><h3><b class="GET">GET</b>　/idols</h3>요청<pre>없음</pre>응답<pre>[
   {
     "idol_number": 4,
     "name": "이온",
@@ -86,13 +108,17 @@ body{background:#0a1222;color:#eef2fc;font:16px/1.7 sans-serif;margin:auto;max-w
 }</pre>200 발급 · 401 인증 실패 · 422 빈 값 또는 누락</article><article><small>회원　/　내 정보</small><h3><b class="GET">GET</b>　/auth/me</h3>요청<pre>본문 없음</pre>응답<pre>{
   "nickname": "피유",
   "role": "fan"
-}</pre>200 조회 (역할은 fan 또는 manager) · 401 토큰 누락, 오류 또는 만료</article><h2 id="chats">chats　·　나와 아이돌의 대화</h2><article><small>회원　/　메시지 보내기 · 사진이 있으면 photo_url에 주소 반환</small><h3><b class="POST">POST</b>　/chats/{idol_number}</h3>요청<pre>POST /chats/4
+}</pre>200 조회 (역할은 fan 또는 manager) · 401 토큰 누락, 오류 또는 만료</article><h2 id="chats">chats　·　나와 아이돌의 대화</h2><article><small>회원　/　메시지 보내기</small><h3><b class="POST">POST</b>　/chats/{idol_number}</h3><p>Codex가 없는 VM에서 사진을 부탁하면 글로 답하고 200을 반환합니다. 이때 <code>photo_url</code>은 <code>null</code>입니다. 프로필 사진 경로는 <code>GET /idols/{idol_number}</code>의 <code>image_url</code>입니다.</p>요청<pre>POST /chats/4
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
 {"message": "나 다음 주에 면접 봐서 떨려"}</pre>응답<pre>{
   "reply": "피유님, 면접이 다음 주군요. 오늘은 연습보다 긴장부터 좀 풀어 볼까요?",
   "photo_url": null
-}</pre>200 답장 · 404 없는 아이돌 · 422 메시지 누락 또는 공백 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article>
+}</pre>200 답장 · 404 없는 아이돌 · 422 메시지 누락 또는 공백 · 401 서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article>
 <article id="chat-stream" aria-labelledby="stream-title">
-  <small>회원　/　17일차 1단계 · 승인된 이벤트 명세</small>
+  <small>회원　/　실시간 대화</small>
   <h3 id="stream-title">이온과 실시간 대화</h3>
   <div><b class="POST">POST</b>　<code>/chats/{idol_number}/stream</code></div>
   <p>기존 <code>POST /chats/{idol_number}</code>는 답장과 사진 주소를 한 번에 돌려줍니다.
@@ -100,7 +126,8 @@ body{background:#0a1222;color:#eef2fc;font:16px/1.7 sans-serif;margin:auto;max-w
 
   <h4>이온에게 보내는 요청</h4>
   <pre>POST /chats/4/stream
-Authorization: Bearer &lt;로그인 토큰&gt;
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{fanToken}}
 Content-Type: application/json
 Accept: text/event-stream
 
@@ -194,9 +221,9 @@ data: {"photo_url": "/photos/example.png"}
   </details>
 
   <h4>요청을 거절할 때</h4>
-  <p>SSE 응답을 시작하기 전에 로그인, 입력값, 아이돌 존재 여부를 확인합니다. 실패하면 기존 HTTP 상태 코드와 <code>detail</code>이 담긴 JSON을 반환하고 이벤트는 보내지 않습니다.</p>
+  <p>SSE 응답을 시작하기 전에 서비스 키, 로그인, 입력값, 아이돌 존재 여부를 확인합니다. 실패하면 기존 HTTP 상태 코드와 <code>detail</code>이 담긴 JSON을 반환하고 이벤트는 보내지 않습니다.</p>
   <ul>
-    <li><b>401</b>로그인 토큰이 없거나 잘못됐거나 만료된 경우</li>
+    <li><b>401</b>서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료</li>
     <li><b>404</b>해당 번호의 아이돌이 없는 경우</li>
     <li><b>422</b>메시지가 누락됐거나 빈 문자열 또는 공백뿐인 경우, 아이돌 번호 형식이 잘못된 경우</li>
   </ul>
@@ -225,7 +252,12 @@ data: {"photo_url": "/photos/example.png"}
     "idol_number": 4,
     "content": "다음 주 면접 예정"
   }
-]</pre>200 목록 · 422 번호 형식 오류 · 401 토큰 누락, 오류 또는 만료</article><article><small>회원　/　내 메모 삭제</small><h3><b class="DELETE">DELETE</b>　/memos/{memo_number}</h3>요청<pre>DELETE /memos/1</pre>응답<pre>본문 없음</pre>204 삭제 · 403 다른 회원의 메모 · 404 없는 메모 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article><h2 id="manager">manager　·　매니저 전용</h2><article><small>매니저　/　일정 등록</small><h3><b class="POST">POST</b>　/manager/schedules</h3>요청<pre>{
+]</pre>200 목록 · 422 번호 형식 오류 · 401 토큰 누락, 오류 또는 만료</article><article><small>회원　/　내 메모 삭제</small><h3><b class="DELETE">DELETE</b>　/memos/{memo_number}</h3>요청<pre>DELETE /memos/1</pre>응답<pre>본문 없음</pre>204 삭제 · 403 다른 회원의 메모 · 404 없는 메모 · 401 토큰 누락, 오류 또는 만료 · 422 번호 형식 오류</article><h2 id="manager">manager　·　매니저 전용</h2><article><small>매니저　/　일정 등록</small><h3><b class="POST">POST</b>　/manager/schedules</h3>요청<pre>POST /manager/schedules
+X-API-Key: {{$dotenv SERVICE_API_KEY}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
   "idol_number": 4,
   "title": "잠들지 않은 조각들",
   "kind": "라이브 방송",
@@ -236,4 +268,4 @@ data: {"photo_url": "/photos/example.png"}
   "title": "잠들지 않은 조각들",
   "kind": "라이브 방송",
   "starts_at": "2027-01-28T23:00"
-}</pre>201 등록 · 403 팬 계정 · 404 없는 아이돌 · 409 같은 아이돌과 시각 · 422 누락, 공백, 잘못된 번호 또는 시각(YYYY-MM-DDTHH:mm) · 401 토큰 누락, 오류 또는 만료</article></html>
+}</pre>201 등록 · 403 올바른 서비스 키를 보낸 팬 계정 · 404 없는 아이돌 · 409 같은 아이돌과 시각 · 422 누락, 공백, 잘못된 번호 또는 시각(YYYY-MM-DDTHH:mm) · 401 서비스 키 누락 또는 오류, 로그인 토큰 누락, 오류 또는 만료</article></html>
