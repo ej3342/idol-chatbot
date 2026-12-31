@@ -103,8 +103,6 @@ def _unsafe(text: str) -> bool:
 def _checked_reply(context: ChatContext, text: str, notes: list[str], recent: list[sqlite3.Row]) -> str:
     message = context.message
     # 모델이 도구를 건너뛰더라도 명시적인 요청은 같은 검증 경로로 처리합니다.
-    if prompts.wants_photo(message):
-        return context.photo()
     if prompts.asks_schedule(message):
         return context.schedule()
     if prompts.asks_memory(message):
@@ -175,6 +173,8 @@ def answer(
 ) -> dict[str, str | None]:
     turn = prepare(connection, user, idol_number, message)
     reply = turn.refusal
+    if reply is None and prompts.wants_photo(message):
+        reply = turn.context.photo()
     if reply is None:
         text = _model_reply(agent, turn.context, turn.messages)
         reply = _checked_reply(turn.context, text, turn.notes, turn.recent)
@@ -194,12 +194,16 @@ async def _produce(agent: Agent | None, turn: Turn, emit: Callable[[str], None])
     if turn.refusal:
         emit(turn.refusal)
         return
+    # 사진 요청은 모델이 없어도 안내 문구를 보내고 정상적으로 저장한다.
+    if prompts.wants_photo(turn.context.message):
+        emit(await asyncio.to_thread(turn.context.photo))
+        return
     if agent is None:
         raise RuntimeError("모델을 사용할 수 없습니다.")
 
     ctx = turn.context
     # 서버가 답을 확정하는 요청에는 중간 모델 문장을 먼저 내보내지 않습니다.
-    fixed = prompts.wants_photo(ctx.message) or prompts.asks_schedule(ctx.message) or prompts.asks_memory(ctx.message)
+    fixed = prompts.asks_schedule(ctx.message) or prompts.asks_memory(ctx.message)
     needs_note = prompts.shares_news(ctx.message) and prompts.can_remember(ctx.message)
     chunks: list[str] = []
     sent = 0

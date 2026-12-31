@@ -20,14 +20,26 @@ logging.basicConfig(level=logging.INFO)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
     initialize_database()
-    settings.photos_dir.mkdir(exist_ok=True)
+    settings.photos_dir.mkdir(parents=True, exist_ok=True)
     with closing(open_connection()) as connection:
         ensure_manager(connection)
     yield
 
 
 app = FastAPI(title="이온 챗봇 API", lifespan=lifespan)
+
+
+@app.get("/health", tags=["배포"])
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/version", tags=["배포"])
+def version() -> dict[str, str]:
+    """컨테이너를 다시 시작해도 배포 시 전달받은 값을 유지한다."""
+    return {"git_sha": settings.git_sha, "deployed_at": settings.deployed_at}
 
 
 @app.exception_handler(RequestValidationError)
