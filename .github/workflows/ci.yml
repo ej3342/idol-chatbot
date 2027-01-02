@@ -41,3 +41,63 @@ jobs:
 
       - name: Run tests
         run: uv run pytest
+
+  image:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ej3342/idol-chatbot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 검사한 커밋으로 이미지 빌드 및 GHCR 등록
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/ej3342/idol-chatbot:$GITHUB_SHA"
+          docker build --build-arg "GIT_SHA=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" .
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: idol-chatbot-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: 배포 전용 키로 최신 main 배포 및 버전 검증
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST_KEY: ${{ secrets.VM_HOST_KEY }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -f "$keys/key" "$keys/known_hosts"; rmdir "$keys"' EXIT
+          host=$(printf '%s' "$VM_HOST" | tr -d '[:space:]')
+          user=$(printf '%s' "$VM_USER" | tr -d '[:space:]')
+          [[ "$host" =~ ^[0-9.]+$ && "$user" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          printf '%s\n' "$VM_SSH_KEY" | tr -d '\r' > "$keys/key"
+          ssh-keygen -y -f "$keys/key" >/dev/null
+          printf '%s\n' "$VM_HOST_KEY" | tr -d '\r' | awk -v host="$host" '$1=="ssh-ed25519" {print host,$1,$2}' > "$keys/known_hosts"
+          test -s "$keys/known_hosts"
+          # VM에서 허용한 명령은 검증된 최신 커밋 번호 한 개만 받는다.
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh -T -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$keys/known_hosts" -o BatchMode=yes -o ConnectTimeout=15 \
+            -i "$keys/key" "$user@$host" "$GITHUB_SHA"
+          curl -fsS --max-time 15 "http://$host:8001/health" | jq -e '.status == "ok"'
+          curl -fsS --max-time 15 "http://$host:8001/version" | jq -e --arg sha "$GITHUB_SHA" 'select(.git_sha == $sha)'
