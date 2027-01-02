@@ -54,7 +54,7 @@ rollback() {
   exit 1
 }
 trap rollback ERR INT TERM
-compose "$release/compose.yaml" up -d --no-build --pull never --force-recreate --wait --wait-timeout 120
+compose "$release/compose.yaml" up -d --no-build --pull never --force-recreate --wait --wait-timeout 120 || rollback
 curl -fsS --max-time 10 --retry 5 --retry-connrefused --retry-delay 2 http://127.0.0.1:8001/health | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("status")!="ok")'
 curl -fsS --max-time 10 http://127.0.0.1:8001/version | python3 -c 'import json,sys; v=json.load(sys.stdin); print(v); sys.exit(v.get("git_sha")!=sys.argv[1])' "$sha"
 current=$(compose "$release/compose.yaml" ps -q app)
